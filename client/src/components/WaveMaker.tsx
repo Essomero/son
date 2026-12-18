@@ -45,10 +45,10 @@ export function WaveMaker() {
   const [files, setFiles] = useState<WaveFile[]>([]);
   const [style, setStyle] = useState<WaveStyle>("bars");
   const [resolution, setResolution] = useState("1920x1080");
-  const [fgColor, setFgColor] = useState("#4488ff");
-  const [fgColor2, setFgColor2] = useState("#8844ff");
-  const [bgColor, setBgColor] = useState("#1a1a2e");
-  const [barCount, setBarCount] = useState(64);
+  const [fgColor, setFgColor] = useState("#ff6b35");
+  const [fgColor2, setFgColor2] = useState("#c035a0");
+  const [bgColor, setBgColor] = useState("#000000");
+  const [barCount, setBarCount] = useState(180);
   const [bitrate, setBitrate] = useState(192);
   const [dir, setDir] = useState("");
   const [converting, setConverting] = useState(false);
@@ -162,8 +162,8 @@ export function WaveMaker() {
     <section className="wavemaker">
       <div className="field">
         <p className="field-hint">
-          Pick one or more audio files to generate waveform visualization videos.
-          The server renders the actual audio waveform using Pillow + ffmpeg.
+          Pick one or more audio or video files to generate waveform visualization videos.
+          The server extracts the audio and renders the waveform using Pillow + ffmpeg.
         </p>
       </div>
 
@@ -171,7 +171,7 @@ export function WaveMaker() {
         <input
           ref={inputRef}
           type="file"
-          accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac"
+          accept="audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.mp4,.mov,.avi,.mkv,.webm"
           multiple
           className="wavemaker-input"
           onChange={(e) => handleFiles(e.target.files)}
@@ -302,25 +302,47 @@ export function WaveMaker() {
                 />
               </div>
             </div>
-            <div className="export-field">
-              <span className="export-label">Wave color 2 (gradient)</span>
-              <div className="wave-color-row">
-                <input
-                  type="color"
-                  className="wave-color-picker"
-                  value={fgColor2}
-                  onChange={(e) => setFgColor2(e.target.value)}
-                  aria-label="Waveform secondary color"
-                />
-                <input
-                  type="text"
-                  className="text-input wave-color-text"
-                  value={fgColor2}
-                  maxLength={7}
-                  onChange={(e) => { if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) setFgColor2(e.target.value); }}
-                />
+            {style === "filled" ? (
+              <div className="export-field">
+                <span className="export-label">Wave color</span>
+                <div className="wave-color-row">
+                  <input
+                    type="color"
+                    className="wave-color-picker"
+                    value={fgColor}
+                    onChange={(e) => setFgColor(e.target.value)}
+                    aria-label="Waveform fill color"
+                  />
+                  <input
+                    type="text"
+                    className="text-input wave-color-text"
+                    value={fgColor}
+                    maxLength={7}
+                    onChange={(e) => { if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) setFgColor(e.target.value); }}
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="export-field">
+                <span className="export-label">Wave color 2 (gradient)</span>
+                <div className="wave-color-row">
+                  <input
+                    type="color"
+                    className="wave-color-picker"
+                    value={fgColor2}
+                    onChange={(e) => setFgColor2(e.target.value)}
+                    aria-label="Waveform secondary color"
+                  />
+                  <input
+                    type="text"
+                    className="text-input wave-color-text"
+                    value={fgColor2}
+                    maxLength={7}
+                    onChange={(e) => { if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) setFgColor2(e.target.value); }}
+                  />
+                </div>
+              </div>
+            )}
             <div className="export-field">
               <span className="export-label">Background color</span>
               <div className="wave-color-row">

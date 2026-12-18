@@ -189,7 +189,7 @@ export function WaveMaker() {
           }}
         >
           <FileAudio size={28} aria-hidden />
-          <span>{files.length === 0 ? "Drop audio files here or click to browse" : "Add more files"}</span>
+          <span>{files.length === 0 ? "Drop audio/video files here or click to browse" : "Add more files"}</span>
         </div>
       </div>
 

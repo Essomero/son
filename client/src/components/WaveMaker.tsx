@@ -75,15 +75,15 @@ export function WaveMaker() {
 
   const handleFiles = useCallback((picked: FileList | null) => {
     if (!picked || picked.length === 0) return;
-    const audioExts = /\.(mp3|m4a|wav|flac|ogg|opus|aac|wma|aiff)$/i;
+    const mediaExts = /\.(mp3|m4a|wav|flac|ogg|opus|aac|wma|aiff|mp4|mov|avi|mkv|webm)$/i;
     const valid: WaveFile[] = [];
     for (const f of picked) {
-      if (audioExts.test(f.name) || f.type.startsWith("audio/")) {
+      if (mediaExts.test(f.name) || f.type.startsWith("audio/") || f.type.startsWith("video/")) {
         valid.push({ file: f, name: f.name });
       }
     }
     if (valid.length === 0) {
-      setError("No audio files found — select MP3, WAV, FLAC, or other audio formats.");
+      setError("No supported files found — select audio or video files.");
       return;
     }
     setFiles((prev) => [...prev, ...valid]);

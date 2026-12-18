@@ -109,6 +109,7 @@ export function SessionsPanel({
   const onRead = view === "reader" && readerMode === "read";
   const onSpeak = view === "reader" && readerMode === "speak";
   const onTag = view === "reader" && readerMode === "tag";
+  const onWave = view === "reader" && readerMode === "wave";
 
   return (
     <aside className={`sessions-panel${open ? "" : " closed"}`} aria-label="Sessions">
@@ -309,6 +310,16 @@ export function SessionsPanel({
             aria-current={onTag ? "page" : undefined}
           >
             <Tags size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`sessions-strip-btn${onWave ? " active" : ""}`}
+            onClick={() => onReaderMode("wave")}
+            title="Wave: generate waveform visualization videos"
+            aria-label="Wave: generate waveform visualization videos"
+            aria-current={onWave ? "page" : undefined}
+          >
+            <AudioWaveform size={16} aria-hidden />
           </button>
         </div>
         <button

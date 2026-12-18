@@ -19,6 +19,7 @@ import { PersonaModal } from "./components/PersonaModal";
 import { Reader } from "./components/Reader";
 import { Dictate } from "./components/Dictate";
 import { Tagger } from "./components/Tagger";
+import { WaveMaker } from "./components/WaveMaker";
 import type { ReaderMode } from "./components/ModeSlider";
 import type { Role } from "./lib/types";
 import { FALLBACK_MODELS, resolveChoice } from "./lib/settings";
@@ -84,16 +85,25 @@ export default function App() {
     }
   }, [sessions.loaded, sessions.list, s.resumeSession]);
 
-  // Back/Forward: follow the URL to whichever chat it names.
+  // Back/Forward: follow the URL to whichever page it names.
   useEffect(() => {
     const onPop = () => {
-      const id = sessionIdFromPath(location.pathname);
+      const p = location.pathname;
+      const readerPages = ["/tag", "/video", "/wave", "/read", "/speak"];
+      if (readerPages.includes(p)) {
+        setView("reader");
+        setReaderMode(p.slice(1) as ReaderMode);
+        return;
+      }
+      const id = sessionIdFromPath(p);
       if (!id) {
+        setView("chat");
         void s.newSession();
         return;
       }
       const meta = sessions.list.find((m) => m.id === id);
       if (meta) {
+        setView("chat");
         void s.resumeSession(meta);
       } else {
         history.replaceState(null, "", "/"); // session gone — drop the stale path
@@ -111,6 +121,7 @@ export default function App() {
    *  conversation keeps its row in the rail (sqlite), so nothing is lost. */
   const goHome = (): void => {
     setView("chat");
+    history.pushState(null, "", "/");
     void s.newSession();
   };
 
@@ -129,6 +140,7 @@ export default function App() {
           onReaderMode={(mode) => {
             setReaderMode(mode);
             setView("reader");
+            history.pushState(null, "", `/${mode}`);
           }}
           onToggle={() => setPanelOpen((v) => !v)}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -177,6 +189,8 @@ export default function App() {
                     settings={s.settings}
                     onChangeSettings={(patch) => s.updateSettings({ ...s.settings, ...patch })}
                   />
+                ) : readerMode === "wave" ? (
+                  <WaveMaker />
                 ) : (
                   <Reader
                     models={models}

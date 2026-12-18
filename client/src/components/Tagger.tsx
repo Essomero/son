@@ -212,6 +212,7 @@ export function Tagger({
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [selectedEpId, setSelectedEpId] = useState<string | null>(null);
   const [overwrite, setOverwrite] = useState(true);
+  const [saveLrc, setSaveLrc] = useState(false);
   const [loadFolderPath, setLoadFolderPath] = useState("");
   const [loadingFolder, setLoadingFolder] = useState(false);
   const [loadFolderError, setLoadFolderError] = useState<string | null>(null);
@@ -819,6 +820,7 @@ export function Tagger({
           filename: sanitizeStem(ep.title || ep.name),
           dir: dir.trim() || undefined,
           overwrite,
+          save_lrc: saveLrc,
           local_path: ep.localPath,
           tags: mergedTags(ep),
           bitrate: bitrate || undefined,
@@ -1548,6 +1550,22 @@ export function Tagger({
                 <span className="field-hint">
                   Off: same-format files keep their stream (lossless, instant) — bitrate, sample
                   rate and channels apply only when on, or when the format changes.
+                </span>
+              </span>
+            </span>
+          </label>
+
+          <label className="export-field tagger-reencode">
+            <span className="tagger-check">
+              <input
+                type="checkbox"
+                checked={saveLrc}
+                onChange={(e) => setSaveLrc(e.target.checked)}
+              />
+              <span>
+                Save lyrics as .lrc file
+                <span className="field-hint">
+                  Writes a sidecar .lrc file alongside the audio if the track has lyrics. Off by default.
                 </span>
               </span>
             </span>

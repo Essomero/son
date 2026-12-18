@@ -34,6 +34,9 @@ export type TagFormat = "mp3" | "m4a" | "opus" | "ogg" | "flac" | "wav";
 /** Whether the Tag page shows podcast or music metadata fields. */
 export type TagMode = "podcast" | "music";
 
+/** Waveform visualization styles. */
+export type WaveStyle = "bars" | "line" | "filled" | "point" | "circular";
+
 /** What the Tag page's ffprobe pass reports about an uploaded file. */
 export interface TagInfo {
   name: string;

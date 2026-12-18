@@ -42,6 +42,7 @@ export const EXPORT_DEFAULTS_URL = BOT_BASE + "/export/defaults";
 export const TAG_LOAD_URL = BOT_BASE + "/tag/load";
 export const TAG_INSPECT_URL = BOT_BASE + "/tag/inspect";
 export const TAG_SAVE_URL = BOT_BASE + "/tag/save";
+export const WAVE_RENDER_URL = BOT_BASE + "/wave/render";
 export const CLEANUP_URL = BOT_BASE + "/cleanup";
 export const REWRITE_URL = BOT_BASE + "/rewrite";
 // Root-absolute like the others: the chat route /s/<id> puts the page at a

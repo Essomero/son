@@ -9,6 +9,7 @@ const SEGMENTS: { value: ReaderMode; label: string; title: string }[] = [
   { value: "read", label: "Read", title: "Read: turn text into speech" },
   { value: "speak", label: "Speak", title: "Speak: dictate, and the text lands on your clipboard" },
   { value: "tag", label: "Tag", title: "Tag: label audio files and convert them into a podcast season" },
+  { value: "wave", label: "Wave", title: "Wave: generate waveform visualization videos" },
 ];
 
 export function ModeSlider({

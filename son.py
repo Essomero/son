@@ -2499,6 +2499,280 @@ def _fetch_models() -> dict:
     return {"llm": llm, "stt": stt, "tts": tts}
 
 
+# --- Waveform video generation helpers -----------------------------------
+
+WAVE_STYLES = ("bars", "line", "filled", "point", "circular")
+WAVE_W = 1920
+WAVE_H = 1080
+WAVE_FPS = 30
+WAVE_DEFAULTS: dict = {
+    "style": "bars", "fg_color": "#000000", "fg_color2": "#000000",
+    "bg_color": "#000000", "width": WAVE_W, "height": WAVE_H,
+    "fps": WAVE_FPS, "bar_count": 180, "sensitivity": 1.0, "bitrate": 192,
+}
+
+# Rainbow palette stops for waveform bars (fraction → (r,g,b)).
+_RAINBOW_STOPS: list[tuple[float, tuple[int, int, int]]] = [
+    (0.00, (255, 120, 20)),    # orange
+    (0.12, (255, 210, 40)),    # gold
+    (0.22, (180, 240, 60)),    # lime
+    (0.32, (120, 230, 120)),   # pale green
+    (0.42, (255, 180, 180)),   # peach/pink
+    (0.50, (230, 80, 200)),    # magenta
+    (0.58, (160, 60, 220)),    # violet
+    (0.68, (60, 80, 200)),     # indigo/blue
+    (0.78, (70, 50, 140)),     # slate purple
+    (0.88, (160, 90, 120)),    # dusty rose
+    (1.00, (200, 60, 60)),     # muted red
+]
+
+
+def _hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
+    h = hex_str.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _interp_color(c1: str, c2: str, t: float) -> tuple[int, int, int]:
+    r1, g1, b1 = _hex_to_rgb(c1)
+    r2, g2, b2 = _hex_to_rgb(c2)
+    return (int(r1 + (r2 - r1) * t), int(g1 + (g2 - g1) * t), int(b1 + (b2 - b1) * t))
+
+
+def _rainbow_color(t: float) -> tuple[int, int, int]:
+    """Interpolate through the rainbow palette at fraction t ∈ [0, 1]."""
+    if t <= 0.0:
+        return _RAINBOW_STOPS[0][1]
+    if t >= 1.0:
+        return _RAINBOW_STOPS[-1][1]
+    for i in range(len(_RAINBOW_STOPS) - 1):
+        t1, c1 = _RAINBOW_STOPS[i]
+        t2, c2 = _RAINBOW_STOPS[i + 1]
+        if t1 <= t <= t2:
+            s = (t - t1) / (t2 - t1) if t2 != t1 else 0.0
+            return (
+                int(c1[0] + (c2[0] - c1[0]) * s),
+                int(c1[1] + (c2[1] - c1[1]) * s),
+                int(c1[2] + (c2[2] - c1[2]) * s),
+            )
+    return _RAINBOW_STOPS[-1][1]
+
+
+def render_waveform_video(audio_path: str, output_path: str, opts: dict) -> None:
+    """Render a waveform visualization video using Pillow + ffmpeg (pipe)."""
+    import math, os, subprocess, tempfile, wave
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    # Resolve opts
+    style = opts.get("style", "bars")
+    bg_c = opts.get("bg_color", "#000000")
+    fg_c = opts.get("fg_color", "#000000")
+    fg_c2 = opts.get("fg_color2", "#000000")
+    width = int(opts.get("width", WAVE_W))
+    height = int(opts.get("height", WAVE_H))
+    fps = int(opts.get("fps", WAVE_FPS))
+    bar_count = int(opts.get("bar_count", 180))
+    sens = float(opts.get("sensitivity", 1.0))
+    bitrate = int(opts.get("bitrate", 192))
+
+    # Decode audio to WAV
+    tmp_wav = tempfile.mktemp(suffix=".wav")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", audio_path, "-ac", "1", "-ar", "44100",
+             "-f", "wav", tmp_wav],
+            capture_output=True, text=True, timeout=600, check=True,
+        )
+        with wave.open(tmp_wav, "rb") as wf:
+            sample_rate = wf.getframerate()
+            n_total = wf.getnframes()
+            raw = wf.readframes(n_total)
+
+        samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        duration = n_total / sample_rate
+        total_frames = max(int(duration * fps), 1)
+        spf = n_total / total_frames
+
+        # Pipe raw frames to ffmpeg
+        proc = subprocess.Popen(
+            ["ffmpeg", "-y",
+             "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", f"{width}x{height}", "-r", str(fps),
+             "-i", "pipe:0",
+             "-i", tmp_wav,
+             "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+             "-r", str(fps),
+             "-c:a", "aac", "-b:a", f"{bitrate}k",
+             "-pix_fmt", "yuv420p", "-shortest",
+             output_path],
+            stdin=subprocess.PIPE,
+        )
+        assert proc.stdin is not None
+
+        # Pre-render solid black background
+        bg_rgb = _hex_to_rgb(bg_c)
+        bg_img = Image.new("RGB", (width, height), bg_rgb)
+
+        # Pre-compute bar geometry
+        gap = max(1, width // (bar_count * 4))          # gap between bars
+        bw = max(1, (width - gap * (bar_count + 1)) // bar_count)  # bar width
+        wave_frac = 0.65  # wave occupies middle 65% of height
+        wave_top = int(height * (1 - wave_frac) / 2)    # top of wave area
+        wave_bot = int(height * (1 + wave_frac) / 2)    # bottom of wave area
+        wave_mid = (wave_top + wave_bot) // 2           # vertical center
+        wave_range = wave_bot - wave_top                # total wave height
+
+        # Decide bar coloring: if user picked non-black colors, interpolate
+        # between fg_c and fg_c2; otherwise fall back to the rainbow palette.
+        _use_custom_colors = fg_c != "#000000" or fg_c2 != "#000000"
+        def _bar_color(t: float) -> tuple[int, int, int]:
+            if _use_custom_colors:
+                return _interp_color(fg_c, fg_c2, t)
+            return _rainbow_color(t)
+
+        # Frequency-band equalizer: each bar shows energy in its own
+        # frequency band at the current moment. Bars stay in place; their
+        # heights follow the music in real time (one FFT per frame).
+        # Logarithmic frequency spacing — more bars in the lower range where
+        # musical detail lives, fewer in the upper range.
+        fft_size = 4096  # ~93ms window at 44.1kHz
+        hann = np.hanning(fft_size)
+        nyquist = sample_rate / 2
+        freq_bins = int(fft_size / 2) + 1
+
+        # Build logarithmic band edges: 20 Hz – nyquist
+        band_edges = np.logspace(np.log10(20), np.log10(nyquist), bar_count + 1)
+        band_map: list[tuple[int, int]] = []
+        for b in range(bar_count):
+            lo = int(band_edges[b] / nyquist * freq_bins)
+            hi = int(band_edges[b + 1] / nyquist * freq_bins)
+            band_map.append((max(1, lo), min(freq_bins - 1, hi)))
+
+        # Per-band dynamic range: each band normalizes against its own noise
+        # floor (10th percentile) and peak (90th percentile). This makes bass
+        # bars drop to near-zero during quiet passages instead of staying at
+        # partial height the whole song.
+        fft_spf = n_total / total_frames
+        band_energies: list[list[float]] = [[] for _ in range(bar_count)]
+        for fi in range(total_frames):
+            start = int(fi * fft_spf)
+            end = min(start + fft_size, len(samples))
+            if end - start < fft_size // 4:
+                break
+            seg = samples[start:end]
+            if len(seg) < fft_size:
+                seg = np.pad(seg, (0, fft_size - len(seg)))
+            spectrum = np.abs(np.fft.rfft(seg * hann)) / fft_size
+            for b, (lo, hi) in enumerate(band_map):
+                band_energies[b].append(float(np.mean(spectrum[lo:hi] ** 2)))
+        band_floors = [
+            float(np.percentile(e, 10)) if e else 0.0
+            for e in band_energies
+        ]
+        band_peaks = [
+            float(np.percentile(e, 90)) if e else 1.0
+            for e in band_energies
+        ]
+
+        # Temporal smoothing — light enough that bars visibly respond to beats
+        prev_norm: list[float] | None = None
+
+        for fi in range(total_frames):
+            start = int(fi * fft_spf)
+            end = min(start + fft_size, len(samples))
+            if end - start < fft_size // 4:
+                seg = np.zeros(fft_size, dtype=np.float32)
+            else:
+                seg = samples[start:end]
+            if len(seg) < fft_size:
+                seg = np.pad(seg, (0, fft_size - len(seg)))
+
+            spectrum = np.abs(np.fft.rfft(seg * hann)) / fft_size
+
+            amps: list[float] = []
+            for b, (lo, hi) in enumerate(band_map):
+                e = float(np.mean(spectrum[lo:hi] ** 2))
+                r = band_peaks[b] - band_floors[b]
+                if r > 0:
+                    amps.append(max(0.0, min(1.0, (e - band_floors[b]) / r)))
+                else:
+                    amps.append(0.0)
+
+            # Light temporal smoothing
+            if prev_norm is None:
+                norm = amps
+            else:
+                norm = [
+                    prev_norm[b] * 0.40 + amps[b] * 0.60
+                    for b in range(bar_count)
+                ]
+            prev_norm = norm
+
+            frame = bg_img.copy()
+            draw = ImageDraw.Draw(frame)
+
+            if style == "bars":
+                for b in range(bar_count):
+                    h = int(norm[b] * wave_range * 0.48)
+                    if h < 1:
+                        continue
+                    x = gap + b * (bw + gap)
+                    color = _bar_color(b / bar_count)
+                    # Rounded cap at each end
+                    draw.rectangle([x, wave_mid - h, x + bw, wave_mid + h], fill=color)
+                    r = bw // 2
+                    if r > 0:
+                        draw.ellipse([x, wave_mid - h - r, x + bw, wave_mid - h + r], fill=color)
+                        draw.ellipse([x, wave_mid + h - r, x + bw, wave_mid + h + r], fill=color)
+
+            elif style in ("line", "filled", "point"):
+                pts: list[tuple[int, int]] = []
+                for b in range(bar_count):
+                    px = int(gap + b * (bw + gap) + bw / 2)
+                    py = int(wave_mid - norm[b] * wave_range * 0.48)
+                    pts.append((px, py))
+                if style == "line":
+                    for i in range(len(pts) - 1):
+                        color = _bar_color(i / bar_count)
+                        draw.line([pts[i], pts[i + 1]], fill=color, width=3)
+                elif style == "filled":
+                    poly = [(0, wave_mid)] + pts + [(width, wave_mid)]
+                    draw.polygon(poly, fill=_hex_to_rgb(fg_c))
+                else:  # point
+                    for b in range(bar_count):
+                        color = _bar_color(b / bar_count)
+                        r = max(2, int(norm[b] * 6))
+                        draw.ellipse(
+                            [pts[b][0] - r, pts[b][1] - r, pts[b][0] + r, pts[b][1] + r],
+                            fill=color,
+                        )
+
+            elif style == "circular":
+                cx, cy = width / 2, height / 2
+                radius = min(cx, cy) * 0.25
+                for b in range(bar_count):
+                    angle = 2 * math.pi * b / bar_count - math.pi / 2
+                    h = int(norm[b] * radius)
+                    x1 = int(cx + radius * math.cos(angle))
+                    y1 = int(cy + radius * math.sin(angle))
+                    x2 = int(cx + (radius + max(h, 3)) * math.cos(angle))
+                    y2 = int(cy + (radius + max(h, 3)) * math.sin(angle))
+                    color = _bar_color(b / bar_count)
+                    draw.line([x1, y1, x2, y2], fill=color,
+                              width=max(2, 360 // bar_count))
+
+            proc.stdin.write(frame.tobytes())
+
+        proc.stdin.close()
+        ret = proc.wait()
+        if ret != 0:
+            raise RuntimeError(f"ffmpeg exited with code {ret}")
+
+    finally:
+        if os.path.exists(tmp_wav):
+            os.unlink(tmp_wav)
+
+
 if __name__ == "__main__":
     from fastapi import Body, File, Form, HTTPException, Request, UploadFile
     from fastapi.responses import Response
@@ -3075,6 +3349,20 @@ if __name__ == "__main__":
             else:
                 final_dst = dst
 
+            # Optional: write a sidecar .lrc file with the lyrics
+            if opts.get("save_lrc"):
+                lrc_lyrics = sanitize_tags(opts.get("tags")).get("lyrics", "")
+                if lrc_lyrics:
+                    lrc_path = final_dst.with_suffix(".lrc")
+                    lrc_meta = sanitize_tags(opts.get("tags"))
+                    lrc_lines: list[str] = []
+                    for meta_key, lrc_tag in [("title", "ti"), ("artist", "ar"), ("album", "al")]:
+                        if lrc_meta.get(meta_key):
+                            lrc_lines.append(f"[{lrc_tag}:{lrc_meta[meta_key]}]")
+                    for lyric_line in lrc_lyrics.split("\n"):
+                        lrc_lines.append(f"[00:00.00]{lyric_line}")
+                    lrc_path.write_text("\n".join(lrc_lines) + "\n")
+
         return {
             "path": str(final_dst),
             "size": final_dst.stat().st_size,
@@ -3123,6 +3411,15 @@ if __name__ == "__main__":
         def client_session() -> Response:
             index = dist / "index.html"
             return Response(content=_client_shell(dist, index.stat().st_mtime), media_type="text/html")
+
+        # Feature pages — same SPA shell so reloads land on the right view.
+        _SPA_PAGES = ("tag", "video", "wave", "read", "speak")
+        for _page in _SPA_PAGES:
+
+            @app.get(f"/{_page}", include_in_schema=False)
+            def _client_spa() -> Response:
+                index = dist / "index.html"
+                return Response(content=_client_shell(dist, index.stat().st_mtime), media_type="text/html")
 
         @app.get("/roles.json", include_in_schema=False)
         def client_roles() -> FileResponse:

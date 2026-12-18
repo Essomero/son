@@ -1883,8 +1883,8 @@ code {
   top: 3px;
   bottom: 3px;
   left: 3px;
-  /* a third of the track, less the 3px paddings and the two 3px gaps */
-  width: calc((100% - 12px) / 3);
+  /* one segment's width: track minus 6px padding + 4 × 3px gaps = 18px */
+  width: calc((100% - 18px) / 5);
   background: var(--raised);
   border: 1px solid var(--amber);
   border-radius: 6px;
@@ -1897,6 +1897,14 @@ code {
 
 .mode-slider[data-mode="tag"] .mode-slider-thumb {
   transform: translateX(calc((100% + 3px) * 2));
+}
+
+.mode-slider[data-mode="video"] .mode-slider-thumb {
+  transform: translateX(calc((100% + 3px) * 3));
+}
+
+.mode-slider[data-mode="wave"] .mode-slider-thumb {
+  transform: translateX(calc((100% + 3px) * 4));
 }
 
 .mode-btn {
@@ -3042,4 +3050,145 @@ code {
 .reader-preview img {
   max-width: 100%;
   border-radius: var(--r-sm);
+}
+
+/* --- Waveform video generator (WaveMaker) --------------------------------- */
+
+.wavemaker-dropzone {
+  margin-bottom: 16px;
+}
+
+.wavemaker-input {
+  display: none;
+}
+
+.wavemaker-drop-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  border: 2px dashed var(--line);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.wavemaker-drop-target:hover,
+.wavemaker-drop-target.drag-over {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.wavemaker-filelist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wavemaker-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.wavemaker-file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+}
+
+.wavemaker-file-size {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.wavemaker-results {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wavemaker-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  font-size: 0.88em;
+}
+
+.wavemaker-result.ok {
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}
+
+.wavemaker-result.error {
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+}
+
+.wavemaker-result-name {
+  font-weight: 600;
+}
+
+.wavemaker-result-msg {
+  color: var(--muted);
+  word-break: break-all;
+}
+
+/* Wave color pickers */
+
+.wave-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wave-color-picker {
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.wave-color-text {
+  width: 88px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.wave-input-narrow {
+  width: 80px;
+}
+
+.wave-input-range {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+
+.wave-range-value {
+  min-width: 36px;
+  font-size: 0.85em;
+  color: var(--muted);
+  text-align: right;
+}
+
+.export-grid-colors {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }

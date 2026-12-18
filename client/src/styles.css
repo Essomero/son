@@ -3052,6 +3052,67 @@ code {
   border-radius: var(--r-sm);
 }
 
+/* --- Video converter (VideoConv) ---------------------------------------- */
+
+.videoconv-dropzone {
+  margin-bottom: 16px;
+}
+
+.videoconv-input {
+  display: none;
+}
+
+.videoconv-drop-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  border: 2px dashed var(--line);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.videoconv-drop-target:hover,
+.videoconv-drop-target.drag-over {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.videoconv-filelist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.videoconv-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.videoconv-file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+}
+
+.videoconv-file-size {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
 /* --- Waveform video generator (WaveMaker) --------------------------------- */
 
 .wavemaker-dropzone {

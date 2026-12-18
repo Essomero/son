@@ -6,7 +6,7 @@
  */
 
 import { useState } from "react";
-import { Check, Copy, MessageSquare, Mic, PanelLeftClose, PanelLeftOpen, Server, Settings2, Tags, Trash2, Volume2 } from "lucide-react";
+import { AudioWaveform, Check, Copy, MessageSquare, Mic, PanelLeftClose, PanelLeftOpen, Server, Settings2, Tags, Trash2, Video, Volume2 } from "lucide-react";
 
 import type { SessionMeta } from "../lib/types";
 import { ModeSlider } from "./ModeSlider";
@@ -109,6 +109,7 @@ export function SessionsPanel({
   const onRead = view === "reader" && readerMode === "read";
   const onSpeak = view === "reader" && readerMode === "speak";
   const onTag = view === "reader" && readerMode === "tag";
+  const onVideo = view === "reader" && readerMode === "video";
   const onWave = view === "reader" && readerMode === "wave";
 
   return (
@@ -310,6 +311,16 @@ export function SessionsPanel({
             aria-current={onTag ? "page" : undefined}
           >
             <Tags size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`sessions-strip-btn${onVideo ? " active" : ""}`}
+            onClick={() => onReaderMode("video")}
+            title="Video: extract audio from video files"
+            aria-label="Video: extract audio from video files"
+            aria-current={onVideo ? "page" : undefined}
+          >
+            <Video size={16} aria-hidden />
           </button>
           <button
             type="button"

@@ -3371,6 +3371,151 @@ if __name__ == "__main__":
             "command": "ffmpeg " + " ".join(shell_quote(a) for a in args),
         }
 
+    # --- Video-to-audio conversion (POST /video/convert) ---------------------
+    # Upload a video file and extract its audio track as a standalone audio file
+    # in the chosen format. Uses ffmpeg to demux/re-encode.
+
+    VIDEO_BITRATES = (64, 96, 128, 192, 256, 320)
+
+    @app.post("/video/convert", include_in_schema=False)
+    def video_convert(
+        request: Request,
+        file: UploadFile = File(...),
+        payload: str = Form("{}"),
+    ) -> dict:
+        """Extract audio from a video file and save it to the chosen folder.
+        Multipart: `file` = the video, `payload` = JSON {format, bitrate, dir,
+        filename} → {path, size, format, command}."""
+        require_local_auth(request)
+        check_rate_limit(request, "video-convert")
+        if not shutil.which("ffmpeg"):
+            raise HTTPException(
+                status_code=503,
+                detail="ffmpeg is not installed on the server — install it "
+                "(e.g. `brew install ffmpeg`) to convert video files.",
+            )
+
+        try:
+            opts = json.loads(payload or "{}")
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Options are not valid JSON.")
+        if not isinstance(opts, dict):
+            raise HTTPException(status_code=400, detail="Options must be a JSON object.")
+
+        fmt = str(opts.get("format") or "mp3").lower()
+        if fmt not in TAG_FORMATS:
+            raise HTTPException(
+                status_code=400, detail=f"Format must be one of: {', '.join(TAG_FORMATS)}."
+            )
+
+        try:
+            bitrate = int(opts.get("bitrate") or 192)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Bitrate must be a number (kbps).")
+        if bitrate not in VIDEO_BITRATES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Bitrate must be one of: {', '.join(str(b) for b in VIDEO_BITRATES)}.",
+            )
+
+        stem = sanitize_stem(opts.get("filename") or "")
+        out_dir = resolve_export_dir(opts.get("dir"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # Write the uploaded video to a temp file, preserving its extension
+            src_name = Path(file.filename or "video").name
+            src = tmp_path / f"source{Path(src_name).suffix or '.mp4'}"
+            write_upload(file, src)
+
+            dst = unique_path(out_dir / f"{stem or src.stem}.{fmt}")
+            codec = TAG_CODECS.get(fmt, "libmp3lame")
+            # Extract audio: map only the audio stream, re-encode to target format
+            ffargs = [
+                "-y",
+                "-i", str(src),
+                "-vn",                     # drop video stream
+                "-c:a", codec,
+                "-b:a", f"{bitrate}k",
+                "-map", "0:a?",
+                str(dst),
+            ]
+
+            try:
+                proc = subprocess.run(
+                    ["ffmpeg", *ffargs], capture_output=True, text=True, timeout=600
+                )
+            except subprocess.TimeoutExpired:
+                raise HTTPException(status_code=500, detail="ffmpeg timed out.")
+            if proc.returncode != 0:
+                ffmpeg_failure("/video/convert", proc)
+
+        return {
+            "path": str(dst),
+            "size": dst.stat().st_size,
+            "format": fmt,
+            "command": "ffmpeg " + " ".join(shell_quote(a) for a in ffargs),
+        }
+
+    # --- Waveform video generation (POST /wave/render) -----------------------
+    # Upload an audio file and render a waveform visualization video with
+    # Pillow + ffmpeg. Supports multiple wave styles, colors, and sizes.
+
+    @app.post("/wave/render", include_in_schema=False)
+    def wave_render(
+        request: Request,
+        file: UploadFile = File(...),
+        payload: str = Form("{}"),
+    ) -> dict:
+        """Generate a waveform visualization video from an audio file.
+        Multipart: `file` = audio, `payload` = JSON {style, fg_color,
+        fg_color2, bg_color, width, height, fps, bar_count, sensitivity,
+        bitrate, dir, filename} → {path, size, bits}."""
+        require_local_auth(request)
+        check_rate_limit(request, "wave-render")
+        if not shutil.which("ffmpeg"):
+            raise HTTPException(
+                status_code=503, detail="ffmpeg is not installed on the server — "
+                "install it (e.g. `brew install ffmpeg`) to render waveform videos.",
+            )
+        try:
+            opts = json.loads(payload or "{}")
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Options are not valid JSON.")
+        if not isinstance(opts, dict):
+            raise HTTPException(status_code=400, detail="Options must be a JSON object.")
+
+        style = str(opts.get("style") or "bars").lower()
+        if style not in WAVE_STYLES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Style must be one of: {', '.join(WAVE_STYLES)}.",
+            )
+
+        stem = sanitize_stem(opts.get("filename") or "")
+        out_dir = resolve_export_dir(opts.get("dir"))
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dst = unique_path(out_dir / f"{stem or 'waveform'}.mp4")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src = tmp_path / ("source" + (Path(file.filename or "audio").suffix or ".wav"))
+            write_upload(file, src)
+
+            merged = {**WAVE_DEFAULTS, **opts}
+            try:
+                render_waveform_video(str(src), str(dst), merged)
+            except subprocess.CalledProcessError as e:
+                raise HTTPException(status_code=500, detail=f"ffmpeg failed: {e.stderr[-300:]}")
+            except Exception as e:
+                logger.warning(f"/wave/render failed: {e}")
+                raise HTTPException(status_code=500, detail=str(e))
+
+        return {
+            "path": str(dst),
+            "size": dst.stat().st_size,
+        }
+
     # Serve the built client from this same app — one process, one URL.
     # These must be registered BEFORE main(): the runner adds its own routes
     # (/start, /ws, /status, its "/" redirect to the prebuilt UI) during

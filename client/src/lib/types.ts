@@ -34,6 +34,9 @@ export type TagFormat = "mp3" | "m4a" | "opus" | "ogg" | "flac" | "wav";
 /** Whether the Tag page shows podcast or music metadata fields. */
 export type TagMode = "podcast" | "music";
 
+/** Output formats for the video-to-audio converter. */
+export type VideoConvFormat = "mp3" | "m4a" | "opus" | "ogg" | "flac" | "wav";
+
 /** Waveform visualization styles. */
 export type WaveStyle = "bars" | "line" | "filled" | "point" | "circular";
 

@@ -6,7 +6,7 @@
  * buildTagPreview mirrors build_tag_args. Keep them in sync.
  */
 
-import type { TagFormat } from "./types";
+import type { TagFormat, VideoConvFormat } from "./types";
 
 /** Shell-quote for a displayed ffmpeg command — always quotes, even without
  *  spaces: the command is copied into a shell, and an unquoted stray space or
@@ -100,6 +100,19 @@ export const TAG_COVER_FORMATS: TagFormat[] = ["mp3", "m4a"];
 export const TAG_BITRATES = [64, 96, 128, 192, 256, 320];
 export const TAG_SAMPLE_RATES = [22050, 32000, 44100, 48000];
 export const TAG_CHANNELS = [1, 2];
+
+// --- Video converter tables (mirror the server's) -------------------------
+
+export const VIDEO_FORMATS: { value: VideoConvFormat; label: string }[] = [
+  { value: "mp3", label: "MP3" },
+  { value: "m4a", label: "M4A (AAC)" },
+  { value: "opus", label: "Opus" },
+  { value: "ogg", label: "OGG (Vorbis)" },
+  { value: "flac", label: "FLAC (lossless)" },
+  { value: "wav", label: "WAV (uncompressed)" },
+];
+
+export const VIDEO_BITRATES = [64, 96, 128, 192, 256, 320];
 
 /** Container → the reported format id, so "same as source" can resolve. */
 export function isTagFormat(value: string | null | undefined): value is TagFormat {

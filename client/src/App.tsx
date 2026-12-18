@@ -19,6 +19,7 @@ import { PersonaModal } from "./components/PersonaModal";
 import { Reader } from "./components/Reader";
 import { Dictate } from "./components/Dictate";
 import { Tagger } from "./components/Tagger";
+import { VideoConv } from "./components/VideoConv";
 import { WaveMaker } from "./components/WaveMaker";
 import type { ReaderMode } from "./components/ModeSlider";
 import type { Role } from "./lib/types";
@@ -33,10 +34,23 @@ export default function App() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [personaOpen, setPersonaOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== "0");
-  const [view, setView] = useState<"chat" | "reader">("chat");
-  /** Which reader page: text → speech (read), speech → text (speak), or the
-   *  audio labeller/converter (tag). */
-  const [readerMode, setReaderMode] = useState<ReaderMode>("read");
+  /** Derive initial view from the URL — lets direct links (/tag, /wave, etc.)
+   *  land on the right page without going through the hero. */
+  const [view, setView] = useState<"chat" | "reader">(() => {
+    const p = location.pathname;
+    if (p === "/" || p.startsWith("/s/")) return "chat";
+    return "reader";
+  });
+  /** Which reader page: text → speech (read), speech → text (speak),
+   *  audio labeller/converter (tag), video → audio (video), or waveform
+   *  visualization (wave). */
+  const [readerMode, setReaderMode] = useState<ReaderMode>(() => {
+    const p = location.pathname.slice(1);
+    if ((["tag", "video", "wave", "read", "speak"] as ReaderMode[]).includes(p as ReaderMode)) {
+      return p as ReaderMode;
+    }
+    return "read";
+  });
 
   useEffect(() => {
     localStorage.setItem(PANEL_KEY, panelOpen ? "1" : "0");
@@ -189,6 +203,8 @@ export default function App() {
                     settings={s.settings}
                     onChangeSettings={(patch) => s.updateSettings({ ...s.settings, ...patch })}
                   />
+                ) : readerMode === "video" ? (
+                  <VideoConv />
                 ) : readerMode === "wave" ? (
                   <WaveMaker />
                 ) : (

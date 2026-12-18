@@ -1,14 +1,12 @@
-/** The Read | Speak | Tag control: three segments in one pill, with a
- *  highlight that slides between them — the Write/Preview tab pattern, one
- *  level up. They are different actions, so picking one *opens* that page;
- *  nothing renders more than one. It lives in the rail's foot, where the
- *  destinations you switch between are. */
-export type ReaderMode = "read" | "speak" | "tag";
+/** The Read | Speak | Tag | Video | Wave control: five segments in one pill.
+ *  Each opens its own page in the stage area. */
+export type ReaderMode = "read" | "speak" | "tag" | "video" | "wave";
 
 const SEGMENTS: { value: ReaderMode; label: string; title: string }[] = [
   { value: "read", label: "Read", title: "Read: turn text into speech" },
   { value: "speak", label: "Speak", title: "Speak: dictate, and the text lands on your clipboard" },
   { value: "tag", label: "Tag", title: "Tag: label audio files and convert them into a podcast season" },
+  { value: "video", label: "Video", title: "Video: extract audio from video files" },
   { value: "wave", label: "Wave", title: "Wave: generate waveform visualization videos" },
 ];
 
